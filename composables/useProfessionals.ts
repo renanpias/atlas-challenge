@@ -3,9 +3,11 @@ import type { Professional, ProfessionalFilters, SortOption } from '~/types/prof
 import { DEFAULT_FILTERS } from '~/types/professional'
 import {
   areProfessionalQueriesEqual,
+  buildRouteQueryFromState,
   parseProfessionalQuery,
   serializeProfessionalQuery,
 } from '~/composables/useProfessionalQuery'
+import { SEARCH_DEBOUNCE_MS } from '~/composables/useDebounce'
 
 function sortProfessionals(list: Professional[], sortBy: SortOption): Professional[] {
   const sorted = [...list]
@@ -36,7 +38,7 @@ export function useProfessionals() {
 
   const initialState = parseProfessionalQuery(route.query)
   const query = ref(initialState.query)
-  const debouncedQuery = useDebounce(query, 300)
+  const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS)
   const sortBy = ref<SortOption>(initialState.sortBy)
   const filters = reactive<ProfessionalFilters>({ ...initialState.filters })
 
@@ -45,21 +47,31 @@ export function useProfessionals() {
   const isListPage = computed(() => route.path === '/')
 
   function applyQueryState(state: ReturnType<typeof parseProfessionalQuery>) {
-    query.value = state.query
-    sortBy.value = state.sortBy
-    Object.assign(filters, state.filters)
+    if (query.value !== state.query) query.value = state.query
+    if (sortBy.value !== state.sortBy) sortBy.value = state.sortBy
+
+    if (filters.minPrice !== state.filters.minPrice) filters.minPrice = state.filters.minPrice
+    if (filters.maxPrice !== state.filters.maxPrice) filters.maxPrice = state.filters.maxPrice
+    if (filters.minRating !== state.filters.minRating) filters.minRating = state.filters.minRating
+    if (filters.neighborhood !== state.filters.neighborhood) {
+      filters.neighborhood = state.filters.neighborhood
+    }
+    if (filters.availableOnly !== state.filters.availableOnly) {
+      filters.availableOnly = state.filters.availableOnly
+    }
   }
 
   function syncToRoute() {
     if (!isListPage.value || isUpdatingFromRoute) return
 
-    const nextQuery = serializeProfessionalQuery({
+    const state = {
       query: debouncedQuery.value,
       sortBy: sortBy.value,
       filters: { ...filters },
-    })
+    }
+    const nextQuery = buildRouteQueryFromState(state)
 
-    if (areProfessionalQueriesEqual(route.query, nextQuery)) return
+    if (areProfessionalQueriesEqual(route.query, serializeProfessionalQuery(state))) return
 
     router.replace({ query: nextQuery })
   }
@@ -124,7 +136,23 @@ export function useProfessionals() {
     return sortProfessionals(list, sortBy.value)
   })
 
-  const { visible, hasMore, total, loadMore } = useInfiniteScroll(filtered)
+  const { visible, hasMore, total, loadMore, reset: resetPagination } = useInfiniteScroll(filtered)
+
+  const listCriteriaKey = computed(() =>
+    JSON.stringify({
+      query: debouncedQuery.value,
+      sortBy: sortBy.value,
+      filters: {
+        minPrice: filters.minPrice,
+        maxPrice: filters.maxPrice,
+        minRating: filters.minRating,
+        neighborhood: filters.neighborhood,
+        availableOnly: filters.availableOnly,
+      },
+    }),
+  )
+
+  watch(listCriteriaKey, resetPagination)
 
   function getById(id: string): Professional | undefined {
     return professionals.value.find((p) => p.id === id)
@@ -134,9 +162,16 @@ export function useProfessionals() {
     Object.assign(filters, DEFAULT_FILTERS)
     query.value = ''
     sortBy.value = 'rating'
+    resetPagination()
 
     if (isListPage.value) {
-      router.replace({ query: {} })
+      router.replace({
+        query: buildRouteQueryFromState({
+          query: '',
+          sortBy: 'rating',
+          filters: { ...DEFAULT_FILTERS },
+        }),
+      })
     }
   }
 

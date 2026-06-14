@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { useInfiniteScroll } from '../../composables/useInfiniteScroll'
 import { withSetup } from '../helpers/withSetup'
 
@@ -49,6 +49,28 @@ describe('useInfiniteScroll', () => {
     source.value = Array.from({ length: 10 }, (_, i) => i)
     expect(result.visible.value).toHaveLength(10)
     expect(result.hasMore.value).toBe(false)
+    scope.stop()
+  })
+
+  it('volta a paginar após a fonte crescer novamente', async () => {
+    const source = ref(Array.from({ length: 100 }, (_, i) => i))
+
+    const { result, scope } = withSetup(() => useInfiniteScroll(source))
+
+    result.loadMore()
+    expect(result.visible.value).toHaveLength(48)
+
+    source.value = Array.from({ length: 10 }, (_, i) => i)
+    await nextTick()
+
+    source.value = Array.from({ length: 100 }, (_, i) => i)
+    await nextTick()
+
+    expect(result.visible.value).toHaveLength(24)
+    expect(result.hasMore.value).toBe(true)
+
+    result.loadMore()
+    expect(result.visible.value).toHaveLength(48)
     scope.stop()
   })
 })

@@ -1,5 +1,6 @@
 import {
   areProfessionalQueriesEqual,
+  buildRouteQueryFromState,
   parseProfessionalQuery,
   serializeProfessionalQuery,
 } from '../../composables/useProfessionalQuery'
@@ -83,6 +84,44 @@ describe('serializeProfessionalQuery', () => {
       maxPrice: '200',
       minRating: '4',
       available: '1',
+    })
+  })
+})
+
+describe('buildRouteQueryFromState', () => {
+  it('define chaves ausentes como undefined para remoção na URL', () => {
+    expect(
+      buildRouteQueryFromState({
+        query: '',
+        sortBy: 'rating',
+        filters: { ...DEFAULT_FILTERS },
+      }),
+    ).toEqual({
+      q: undefined,
+      sort: undefined,
+      neighborhood: undefined,
+      minPrice: undefined,
+      maxPrice: undefined,
+      minRating: undefined,
+      available: undefined,
+    })
+  })
+
+  it('mantém apenas parâmetros ativos', () => {
+    expect(
+      buildRouteQueryFromState({
+        query: 'designer',
+        sortBy: 'rating',
+        filters: { ...DEFAULT_FILTERS },
+      }),
+    ).toEqual({
+      q: 'designer',
+      sort: undefined,
+      neighborhood: undefined,
+      minPrice: undefined,
+      maxPrice: undefined,
+      minRating: undefined,
+      available: undefined,
     })
   })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Professional } from '~/types/professional'
 
-defineProps<{
+const props = defineProps<{
   professionals: Professional[]
   hasMore: boolean
   total: number
@@ -12,23 +12,39 @@ const emit = defineEmits<{
 }>()
 
 const sentinel = ref<HTMLElement | null>(null)
+const isLoadingMore = ref(false)
 
-onMounted(() => {
-  if (!sentinel.value) return
+function handleIntersect(entries: IntersectionObserverEntry[]) {
+  if (!entries[0]?.isIntersecting || isLoadingMore.value || !props.hasMore) return
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (entries[0]?.isIntersecting) {
-        emit('loadMore')
-      }
-    },
-    { rootMargin: '200px' },
-  )
+  isLoadingMore.value = true
+  emit('loadMore')
+}
 
-  observer.observe(sentinel.value)
+watch(
+  () => props.professionals.length,
+  (length, previousLength) => {
+    if (length !== previousLength) {
+      isLoadingMore.value = false
+    }
+  },
+)
 
-  onUnmounted(() => observer.disconnect())
-})
+watchEffect(
+  (onCleanup) => {
+    if (!props.hasMore) {
+      isLoadingMore.value = false
+      return
+    }
+
+    if (!sentinel.value) return
+
+    const observer = new IntersectionObserver(handleIntersect, { rootMargin: '200px' })
+    observer.observe(sentinel.value)
+    onCleanup(() => observer.disconnect())
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
@@ -58,11 +74,16 @@ onMounted(() => {
     <div
       v-if="hasMore && professionals.length > 0"
       ref="sentinel"
-      class="flex justify-center py-10"
+      class="flex min-h-20 justify-center py-10"
     >
-      <div class="flex items-center gap-2 text-sm text-atlas-500">
+      <div
+        v-if="isLoadingMore"
+        class="flex items-center gap-2 text-sm text-atlas-500"
+        aria-live="polite"
+      >
         <span
           class="h-5 w-5 animate-spin rounded-full border-2 border-atlas-200 border-t-atlas-600"
+          aria-hidden="true"
         />
         Carregando mais profissionais...
       </div>

@@ -1,4 +1,5 @@
 import { nextTick } from 'vue'
+import { SEARCH_DEBOUNCE_MS } from '../../composables/useDebounce'
 import { useProfessionals } from '../../composables/useProfessionals'
 import { DEFAULT_FILTERS, type Professional } from '../../types/professional'
 import { withSetup } from '../helpers/withSetup'
@@ -27,7 +28,7 @@ describe('useProfessionals', () => {
 
     result.query.value = 'designer'
     await nextTick()
-    jest.advanceTimersByTime(300)
+    jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS)
 
     expect(result.filtered.value).toHaveLength(2)
     expect(
@@ -93,6 +94,31 @@ describe('useProfessionals', () => {
     expect(result.query.value).toBe('')
     expect(result.sortBy.value).toBe('rating')
     expect(result.filters).toEqual({ ...DEFAULT_FILTERS })
+    scope.stop()
+  })
+
+  it('reinicia paginação ao limpar a busca e permite carregar mais', async () => {
+    const { result, scope } = withSetup(() => useProfessionals())
+
+    result.query.value = 'designer'
+    await nextTick()
+    jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS)
+
+    result.loadMore()
+    expect(result.visible.value.length).toBeLessThanOrEqual(result.total.value)
+
+    result.query.value = ''
+    await nextTick()
+    jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS)
+
+    expect(result.visible.value).toHaveLength(Math.min(24, result.total.value))
+
+    if (result.total.value > 24) {
+      expect(result.hasMore.value).toBe(true)
+      result.loadMore()
+      expect(result.visible.value.length).toBeGreaterThan(24)
+    }
+
     scope.stop()
   })
 

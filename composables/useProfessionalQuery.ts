@@ -83,6 +83,22 @@ export function serializeProfessionalQuery(state: ProfessionalQueryState): Recor
   return result
 }
 
+export function buildRouteQueryFromState(
+  state: ProfessionalQueryState,
+): Record<string, string | undefined> {
+  const serialized = serializeProfessionalQuery(state)
+
+  return {
+    q: serialized.q,
+    sort: serialized.sort,
+    neighborhood: serialized.neighborhood,
+    minPrice: serialized.minPrice,
+    maxPrice: serialized.maxPrice,
+    minRating: serialized.minRating,
+    available: serialized.available,
+  }
+}
+
 export function areProfessionalQueriesEqual(
   current: RouteQuery,
   next: Record<string, string>,

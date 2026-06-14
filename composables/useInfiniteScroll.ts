@@ -19,9 +19,14 @@ export function useInfiniteScroll<T>(source: Ref<T[]>) {
     page.value = 1
   }
 
-  watch(source, () => {
-    reset()
-  })
+  watch(
+    () => source.value.length,
+    (length, previousLength) => {
+      if (length !== previousLength) {
+        reset()
+      }
+    },
+  )
 
   return { visible, hasMore, total, loadMore, reset, pageSize: PAGE_SIZE }
 }
